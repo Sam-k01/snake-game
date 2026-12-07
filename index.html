@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snake</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      text-align: center;
+    }
+    h1 { margin: 0; font-size: 1.5rem; letter-spacing: 0.1em; }
+    p { margin: 0; }
+    canvas {
+      background: #161b22;
+      border: 2px solid #30363d;
+      border-radius: 6px;
+      outline: none;
+    }
+    canvas:focus { border-color: #7ee787; }
+    #overlay { min-height: 1.4em; color: #7ee787; font-weight: 600; }
+    button {
+      background: #21262d;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button:hover { border-color: #7ee787; }
+    .hint { color: #8b949e; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>SNAKE</h1>
+  <p>Score: <span id="score">0</span> &middot; Best: <span id="best">0</span></p>
+  <canvas id="game" width="400" height="400" tabindex="0"></canvas>
+  <p id="overlay">Press an arrow key to start</p>
+  <button id="restart" type="button">Restart</button>
+  <p class="hint">Arrow keys or WASD to move &middot; Space or Restart button to play again</p>
+  <script>
+  (function () {
+    "use strict";
+
+    var canvas = document.getElementById("game");
+    var ctx = canvas.getContext("2d");
+    var scoreEl = document.getElementById("score");
+    var bestEl = document.getElementById("best");
+    var overlayEl = document.getElementById("overlay");
+    var restartBtn = document.getElementById("restart");
+
+    var CELL = 20;
+    var COLS = canvas.width / CELL;
+    var ROWS = canvas.height / CELL;
+    var TICK = 110;
+
+    var snake = [];
+    var dir = { x: 1, y: 0 };
+    var nextDir = { x: 1, y: 0 };
+    var food = null;
+    var score = 0;
+    var best = 0;
+    var started = false;
+    var gameOver = false;
+    var timer = null;
+
+    function placeFood() {
+      while (true) {
+        var f = {
+          x: Math.floor(Math.random() * COLS),
+          y: Math.floor(Math.random() * ROWS)
+        };
+        var onSnake = snake.some(function (s) { return s.x === f.x && s.y === f.y; });
+        if (!onSnake) { food = f; return; }
+      }
+    }
+
+    function reset() {
+      snake = [{ x: 8, y: 10 }, { x: 7, y: 10 }, { x: 6, y: 10 }];
+      dir = { x: 1, y: 0 };
+      nextDir = { x: 1, y: 0 };
+      score = 0;
+      started = false;
+      gameOver = false;
+      if (timer !== null) { clearInterval(timer); timer = null; }
+      placeFood();
+      scoreEl.textContent = "0";
+      overlayEl.textContent = "Press an arrow key to start";
+      draw();
+    }
+
+    function start() {
+      if (started || gameOver) { return; }
+      started = true;
+      overlayEl.textContent = "";
+      timer = setInterval(step, TICK);
+    }
+
+    function step() {
+      dir = nextDir;
+      var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+      var hitWall = head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS;
+      var hitSelf = snake.some(function (s) { return s.x === head.x && s.y === head.y; });
+      if (hitWall || hitSelf) { endGame(); return; }
+
+      snake.unshift(head);
+
+      if (head.x === food.x && head.y === food.y) {
+        score += 1;
+        scoreEl.textContent = String(score);
+        if (score > best) {
+          best = score;
+          bestEl.textContent = String(best);
+        }
+        placeFood();
+      } else {
+        snake.pop();
+      }
+
+      draw();
+    }
+
+    function endGame() {
+      gameOver = true;
+      if (timer !== null) { clearInterval(timer); timer = null; }
+      draw();
+      overlayEl.textContent = "Game over - press Space or click Restart";
+    }
+
+    function draw() {
+      ctx.fillStyle = "#161b22";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (food) {
+        ctx.fillStyle = "#f85149";
+        ctx.fillRect(food.x * CELL + 3, food.y * CELL + 3, CELL - 6, CELL - 6);
+      }
+
+      snake.forEach(function (part, i) {
+        ctx.fillStyle = i === 0 ? "#7ee787" : "#3fb950";
+        ctx.fillRect(part.x * CELL + 1, part.y * CELL + 1, CELL - 2, CELL - 2);
+      });
+    }
+
+    var MOVES = {
+      ArrowUp: { x: 0, y: -1 }, w: { x: 0, y: -1 }, W: { x: 0, y: -1 },
+      ArrowDown: { x: 0, y: 1 }, s: { x: 0, y: 1 }, S: { x: 0, y: 1 },
+      ArrowLeft: { x: -1, y: 0 }, a: { x: -1, y: 0 }, A: { x: -1, y: 0 },
+      ArrowRight: { x: 1, y: 0 }, d: { x: 1, y: 0 }, D: { x: 1, y: 0 }
+    };
+
+    document.addEventListener("keydown", function (event) {
+      var move = MOVES[event.key];
+      if (move) {
+        event.preventDefault();
+        var opposite = move.x === -dir.x && move.y === -dir.y;
+        if (!opposite) { nextDir = move; }
+        start();
+      } else if (event.key === " " || event.key === "Enter") {
+        event.preventDefault();
+        reset();
+      }
+    });
+
+    restartBtn.addEventListener("click", function () {
+      reset();
+      canvas.focus();
+    });
+
+    canvas.addEventListener("click", function () {
+      canvas.focus();
+      start();
+    });
+
+    reset();
+  }());
+  </script>
+</body>
+</html>
